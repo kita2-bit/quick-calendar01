@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>クイック予定 - 音声Googleカレンダー</title>
+  <meta name="description" content="音声入力と最小限の操作でGoogleカレンダーに予定をすばやく登録できるAndroid対応アプリ" />
+  <meta name="theme-color" content="#1A73E8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="クイック予定" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <style>
+    :root {
+      --primary: #1A73E8;
+      --primary-dark: #1557B0;
+      --primary-container: #D3E3FD;
+      --on-primary-container: #041E49;
+      --surface: #F6F8FC;
+      --surface-card: #FFFFFF;
+      --surface-variant: #E8EDF5;
+      --text: #1F1F1F;
+      --text-secondary: #5F6368;
+      --border: #DCE2EC;
+      --danger: #D93025;
+      --danger-bg: #FCE8E6;
+      --success: #1E8E3E;
+      --success-bg: #E6F4EA;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 6px 20px rgba(26, 115, 232, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--surface);
+      color: var(--text);
+      font-family: 'Roboto', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      overscroll-behavior-y: contain;
+    }
+
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      position: relative;
+    }
+
+    @media (min-width: 560px) {
+      body { background: #E3EAF4; padding: 16px 0; }
+      .app-shell {
+        min-height: calc(100dvh - 32px);
+        border-radius: 28px;
+        overflow: hidden;
+        box-shadow: 0 16px 48px rgba(15, 23, 42, 0.16);
+      }
+    }
+
+    /* Top App Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 248, 252, 0.94);
+      backdrop-filter: blur(12px);
+      padding: calc(12px + var(--safe-top)) 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(220, 226, 236, 0.7);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.25);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .status-pill.installed {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    /* Install Banner */
+    .install-banner {
+      margin: 12px 14px 0;
+      background: linear-gradient(135deg, #1A73E8, #1557B0);
+      color: #FFFFFF;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-md);
+    }
+    .install-banner.show { display: flex; }
+    .install-banner-text strong { display: block; font-size: 14px; }
+    .install-banner-text span { font-size: 12px; opacity: 0.9; }
+    .btn-install-now {
+      border: none;
+      background: #FFFFFF;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      padding: 12px 14px calc(88px + var(--safe-bottom));
+    }
+
+    .tab-pane { display: none; animation: fadeIn 0.18s ease; }
+    .tab-pane.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* Cards */
+    .card {
+      background: var(--surface-card);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(220, 226, 236, 0.7);
+    }
+
+    /* Voice Hero Card */
+    .voice-card {
+      background: linear-gradient(160deg, #FFFFFF 0%, #EFF5FF 100%);
+      border: 1px solid #CFE0FC;
+      text-align: center;
+      padding: 18px 16px 14px;
+    }
+
+    .mic-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .mic-pulse {
+      position: absolute;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: rgba(217, 48, 37, 0.22);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mic-btn.listening ~ .mic-pulse {
+      animation: pulseRing 1.3s ease-out infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+
+    .mic-btn {
+      position: relative;
+      z-index: 2;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: var(--primary);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(26, 115, 232, 0.35);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .mic-btn:active { transform: scale(0.94); }
+    .mic-btn.listening {
+      background: var(--danger);
+      box-shadow: 0 6px 18px rgba(217, 48, 37, 0.38);
+    }
+
+    .voice-status {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-height: 20px;
+    }
+    .voice-status.listening { color: var(--danger); }
+
+    .voice-transcript {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: #FFFFFF;
+      border: 1px dashed #B9D2FA;
+      font-size: 14px;
+      color: var(--text);
+      display: none;
+      text-align: left;
+    }
+    .voice-transcript.show { display: block; }
+
+    .nl-input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .nl-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      background: #FFFFFF;
+      outline: none;
+    }
+    .nl-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.14); }
+
+    .btn-parse {
+      border: none;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .examples-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 0 2px;
+      scrollbar-width: none;
+    }
+    .examples-row::-webkit-scrollbar { display: none; }
+
+    .example-chip {
+      flex: 0 0 auto;
+      border: 1px solid #D4E2F9;
+      background: #FFFFFF;
+      color: #3C4043;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* Form */
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input, .textarea {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--text);
+      background: #FFFFFF;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus, .textarea:focus { border-color: var(--primary); }
+    .textarea { resize: vertical; min-height: 68px; }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .chip.active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .toggle-details {
+      width: 100%;
+      border: none;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .details-body {
+      display: none;
+      margin-top: 12px;
+    }
+    .details-body.open { display: block; }
+
+    /* Live Preview */
+    .preview-card {
+      background: #F1F6FE;
+      border: 1px solid #D2E3FC;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .preview-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--on-primary-container);
+      margin-bottom: 2px;
+    }
+    .preview-meta {
+      font-size: 13px;
+      color: #3C4043;
+    }
+
+    /* Action Buttons */
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 15px 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.12s, background 0.12s;
+    }
+    .btn-primary:active { transform: scale(0.985); background: var(--primary-dark); }
+
+    .secondary-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .btn-outline {
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-outline:active { background: var(--surface-variant); }
+
+    /* Lists (Templates & History) */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .section-title { font-size: 15px; font-weight: 700; margin: 0; }
+
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .list-item-main { flex: 1; cursor: pointer; min-width: 0; }
+    .list-item-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .list-item-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active { background: var(--surface-variant); }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Settings */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .setting-info strong { display: block; font-size: 14px; }
+    .setting-info span { font-size: 12px; color: var(--text-secondary); }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .diag-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .diag-box strong { display: block; font-size: 13px; margin-top: 2px; }
+    .ok { color: var(--success); }
+    .warn { color: #B06000; }
+
+    .guide-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: #3C4043;
+    }
+    .guide-list li { margin-bottom: 6px; }
+
+    /* Bottom Material 3 Navigation Bar */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      padding: 8px 8px calc(8px + var(--safe-bottom));
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 40;
+    }
+    @media (min-width: 560px) {
+      .bottom-nav { position: sticky; transform: none; left: auto; }
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 0;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .nav-pill {
+      width: 56px;
+      height: 30px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .nav-btn.active { color: var(--on-primary-container); }
+    .nav-btn.active .nav-pill { background: var(--primary-container); color: var(--on-primary-container); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: #202124;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 60;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Switch */
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #CBD5E1; border-radius: 999px; cursor: pointer; transition: 0.2s;
+    }
+    .slider:before {
+      content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background: #FFFFFF; border-radius: 50%; transition: 0.2s;
+    }
+    input:checked + .slider { background: var(--primary); }
+    input:checked + .slider:before { transform: translateX(20px); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="アイコン" class="brand-icon" />
+        <span class="brand-title">クイック予定</span>
+      </div>
+      <span id="appModeBadge" class="status-pill">Android対応</span>
+    </header>
+
+    <!-- Android PWA Install Banner -->
+    <div id="installBanner" class="install-banner">
+      <div class="install-banner-text">
+        <strong>Androidアプリとしてインストール</strong>
+        <span>ホーム画面からフルスクリーン起動＆音声ショートカット対応</span>
+      </div>
+      <button id="bannerInstallBtn" class="btn-install-now" type="button">インストール</button>
+    </div>
+
+    <main class="main">
+      <!-- TAB 1: Create Event -->
+      <section id="tab-create" class="tab-pane active">
+        <!-- Voice & Natural Language Card -->
+        <div class="card voice-card">
+          <div class="mic-wrap">
+            <button id="micBtn" class="mic-btn" type="button" aria-label="音声入力を開始">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+              </svg>
+            </button>
+            <div class="mic-pulse"></div>
+          </div>
+          <div id="voiceStatus" class="voice-status">タップして話す（例：明日の15時から1時間、歯医者）</div>
+          <div id="voiceTranscript" class="voice-transcript"></div>
+
+          <div class="nl-input-row">
+            <input id="nlInput" class="nl-input" type="text" placeholder="文字でまとめて入力もOK（例：来週火曜10時 会議）" />
+            <button id="parseBtn" class="btn-parse" type="button">反映</button>
+          </div>
+
+          <div class="examples-row">
+            <button class="example-chip" type="button" data-sample="明日の15時から1時間、歯医者">明日の15時から1時間、歯医者</button>
+            <button class="example-chip" type="button" data-sample="来週月曜の10時半から定例ミーティング 場所：会議室A">来週月曜10時半 定例ミーティング</button>
+            <button class="example-chip" type="button" data-sample="金曜日の夜19時から2時間、名古屋駅で飲み会">金曜夜19時 名古屋駅で飲み会</button>
+            <button class="example-chip" type="button" data-sample="明後日 終日 出張">明後日 終日 出張</button>
+          </div>
+        </div>
+
+        <!-- Minimal Event Form -->
+        <div class="card">
+          <div class="field">
+            <label class="label" for="titleInput">
+              <span>タイトル（必須）</span>
+              <button id="clearFormBtn" type="button" style="border:none;background:none;color:var(--primary);font-size:12px;font-weight:700;cursor:pointer;">クリア</button>
+            </label>
+            <input id="titleInput" class="input" type="text" placeholder="例：歯医者、ランチ、打ち合わせ" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <span class="label">日付</span>
+            <div class="chip-group" id="dateChips">
+              <button class="chip" type="button" data-offset="0">今日</button>
+              <button class="chip" type="button" data-offset="1">明日</button>
+              <button class="chip" type="button" data-offset="2">明後日</button>
+              <button class="chip" type="button" data-offset="7">来週</button>
+            </div>
+            <input id="dateInput" class="input" type="date" />
+          </div>
+
+          <div class="field">
+            <span class="label">時間帯・所要時間</span>
+            <div class="chip-group" id="durationChips">
+              <button class="chip" type="button" data-dur="30">30分</button>
+              <button class="chip" type="button" data-dur="60">1時間</button>
+              <button class="chip" type="button" data-dur="120">2時間</button>
+              <button class="chip" type="button" data-dur="allday">終日</button>
+            </div>
+            <div id="timeInputsRow" class="grid-2">
+              <div>
+                <label class="label" for="startTimeInput">開始</label>
+                <input id="startTimeInput" class="input" type="time" />
+              </div>
+              <div>
+                <label class="label" for="endTimeInput">終了</label>
+                <input id="endTimeInput" class="input" type="time" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <button id="toggleDetailsBtn" class="toggle-details" type="button">
+              <span>場所・メモを追加（任意）</span>
+              <span id="detailsArrow">＋</span>
+            </button>
+            <div id="detailsBody" class="details-body">
+              <div class="field">
+                <label class="label" for="locationInput">場所</label>
+                <input id="locationInput" class="input" type="text" placeholder="例：名古屋駅、Zoom" />
+              </div>
+              <div class="field">
+                <label class="label" for="memoInput">メモ</label>
+                <textarea id="memoInput" class="textarea" placeholder="持ち物・URL・補足など"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview -->
+        <div class="preview-card">
+          <div id="previewTitle" class="preview-title">（タイトル未入力）</div>
+          <div id="previewMeta" class="preview-meta"></div>
+        </div>
+
+        <!-- Primary Action -->
+        <button id="openGcalBtn" class="btn-primary" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zm-7 5h5v5h-5v-5z"/>
+          </svg>
+          <span>Google カレンダーに登録</span>
+        </button>
+
+        <div class="secondary-actions">
+          <button id="saveTemplateBtn" class="btn-outline" type="button">
+            <span>★ テンプレ保存</span>
+          </button>
+          <button id="downloadIcsBtn" class="btn-outline" type="button">
+            <span>↓ .icsで保存</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: Templates & History -->
+      <section id="tab-saved" class="tab-pane">
+        <div class="card">
+          <div class="section-header">
+            <h2 class="section-title">定型テンプレート</h2>
+            <span style="font-size:12px;color:var(--text-secondary);">タップで即入力</span>
+          </div>
+          <div id="templateList" class="item-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <h2 class="section-title">最近の履歴（最大15件）</h2>
+            <button id="clearHistoryBtn" type="button" style="border:none;background:none;color:var(--danger);font-size:12px;font-weight:700;cursor:pointer;">全削除</button>
+          </div>
+          <div id="historyList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Settings & Android App Info -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="card">
+          <div class="section-header">
+            <h2 class="section-title">Android アプリ化ステータス</h2>
+          </div>
+          <div class="diag-grid">
+            <div class="diag-box">
+              実行モード
+              <strong id="diagDisplayMode">ブラウザ表示</strong>
+            </div>
+            <div class="diag-box">
+              Service Worker
+              <strong id="diagSw">確認中...</strong>
+            </div>
+            <div class="diag-box">
+              通信環境
+              <strong id="diagProtocol">確認中...</strong>
+            </div>
+            <div class="diag-box">
+              音声認識API
+              <strong id="diagSpeech">確認中...</strong>
+            </div>
+          </div>
+
+          <button id="settingsInstallBtn" class="btn-primary" type="button" style="display:none;margin-bottom:10px;">
+            <span>Androidホーム画面にインストール</span>
+          </button>
+
+          <p id="installHintText" style="font-size:13px;color:var(--text-secondary);margin:0;">
+            Android ChromeでHTTPS URLを開くと、ここからワンタップでアプリをインストールできます。
+          </p>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title" style="margin-bottom:6px;">基本設定</h2>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>デフォルト所要時間</strong>
+              <span>時間未指定のときに自動設定</span>
+            </div>
+            <select id="defaultDurationSelect" class="input" style="width:auto;padding:8px 10px;font-size:14px;">
+              <option value="30">30分</option>
+              <option value="60" selected>1時間</option>
+              <option value="90">1時間30分</option>
+              <option value="120">2時間</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>振動フィードバック</strong>
+              <span>音声開始・登録時のバイブレーション</span>
+            </div>
+            <label class="switch">
+              <input id="hapticToggle" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Androidで使える便利機能</h2>
+          <ul class="guide-list">
+            <li><strong>アイコン長押しショートカット：</strong>インストール後、ホーム画面のアイコンを長押しすると「音声で予定を入力」から直接起動できます。</li>
+            <li><strong>LINE・メールから共有：</strong>メッセージを選択→「共有」→「クイック予定」を選ぶと、日時とタイトルを自動解析します。</li>
+            <li><strong>オフライン対応：</strong>アプリ本体は端末にキャッシュされ、オフラインでも.icsファイルを作成できます。</li>
+            <li><strong>APKファイル化：</strong>公開URLを <code>pwabuilder.com</code> に入力すると、Google Play形式のAPKパッケージも1分で生成できます。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="メインナビゲーション">
+      <button class="nav-btn active" type="button" data-tab="create">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </span>
+        <span>登録</span>
+      </button>
+      <button class="nav-btn" type="button" data-tab="saved">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+        </span>
+        <span>テンプレ・履歴</span>
+      </button>
+      <button class="nav-btn" type="button" data-tab="settings">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
+        </span>
+        <span>アプリ・設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        TEMPLATES: 'qc_android_templates_v1',
+        HISTORY: 'qc_android_history_v1',
+        SETTINGS: 'qc_android_settings_v1'
+      };
+
+      const DEFAULT_TEMPLATES = [
+        { id: 't1', title: '定例ミーティング', duration: 60, location: 'オンライン', memo: '' },
+        { id: 't2', title: '歯医者', duration: 60, location: '', memo: '診察券・保険証を持参' },
+        { id: 't3', title: 'ランチ', duration: 60, location: '', memo: '' }
+      ];
+
+      let state = {
+        allDay: false,
+        duration: 60,
+        isListening: false,
+        deferredPrompt: null,
+        settings: loadJSON(STORAGE_KEYS.SETTINGS, { defaultDuration: 60, haptic: true }),
+        templates: loadJSON(STORAGE_KEYS.TEMPLATES, DEFAULT_TEMPLATES),
+        history: loadJSON(STORAGE_KEYS.HISTORY, [])
+      };
+
+      // DOM elements
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        appModeBadge: $('appModeBadge'),
+        installBanner: $('installBanner'),
+        bannerInstallBtn: $('bannerInstallBtn'),
+        settingsInstallBtn: $('settingsInstallBtn'),
+        installHintText: $('installHintText'),
+        micBtn: $('micBtn'),
+        voiceStatus: $('voiceStatus'),
+        voiceTranscript: $('voiceTranscript'),
+        nlInput: $('nlInput'),
+        parseBtn: $('parseBtn'),
+        titleInput: $('titleInput'),
+        dateInput: $('dateInput'),
+        startTimeInput: $('startTimeInput'),
+        endTimeInput: $('endTimeInput'),
+        timeInputsRow: $('timeInputsRow'),
+        locationInput: $('locationInput'),
+        memoInput: $('memoInput'),
+        toggleDetailsBtn: $('toggleDetailsBtn'),
+        detailsBody: $('detailsBody'),
+        detailsArrow: $('detailsArrow'),
+        previewTitle: $('previewTitle'),
+        previewMeta: $('previewMeta'),
+        openGcalBtn: $('openGcalBtn'),
+        saveTemplateBtn: $('saveTemplateBtn'),
+        downloadIcsBtn: $('downloadIcsBtn'),
+        clearFormBtn: $('clearFormBtn'),
+        templateList: $('templateList'),
+        historyList: $('historyList'),
+        clearHistoryBtn: $('clearHistoryBtn'),
+        defaultDurationSelect: $('defaultDurationSelect'),
+        hapticToggle: $('hapticToggle'),
+        diagDisplayMode: $('diagDisplayMode'),
+        diagSw: $('diagSw'),
+        diagProtocol: $('diagProtocol'),
+        diagSpeech: $('diagSpeech'),
+        toast: $('toast')
+      };
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch { return fallback; }
+      }
+
+      function saveJSON(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      }
+
+      function vibrate(ms = 20) {
+        if (state.settings.haptic && navigator.vibrate) {
+          try { navigator.vibrate(ms); } catch {}
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+      }
+
+      function pad(n) { return String(n).padStart(2, '0'); }
+
+      function formatDateInput(d) {
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function addMinutesToTime(hhmm, mins) {
+        const [h, m] = hhmm.split(':').map(Number);
+        const total = (h * 60 + m + mins) % (24 * 60);
+        return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+      }
+
+      function getNextRoundedTime() {
+        const now = new Date();
+        let mins = now.getMinutes();
+        let h = now.getHours();
+        if (mins < 30) { mins = 30; } else { mins = 0; h = (h + 1) % 24; }
+        return `${pad(h)}:${pad(mins)}`;
+      }
+
+      function setDateOffset(days) {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        els.dateInput.value = formatDateInput(d);
+        syncChips();
+        updatePreview();
+      }
+
+      function setDuration(dur) {
+        if (dur === 'allday') {
+          state.allDay = true;
+          els.timeInputsRow.style.display = 'none';
+        } else {
+          state.allDay = false;
+          state.duration = Number(dur);
+          els.timeInputsRow.style.display = 'grid';
+          if (els.startTimeInput.value) {
+            els.endTimeInput.value = addMinutesToTime(els.startTimeInput.value, state.duration);
+          }
+        }
+        syncChips();
+        updatePreview();
+      }
+
+      function syncChips() {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        document.querySelectorAll('#dateChips .chip').forEach((btn) => {
+          const offset = Number(btn.dataset.offset);
+          const d = new Date(today);
+          d.setDate(d.getDate() + offset);
+          btn.classList.toggle('active', els.dateInput.value === formatDateInput(d));
+        });
+
+        document.querySelectorAll('#durationChips .chip').forEach((btn) => {
+          const dur = btn.dataset.dur;
+          const active = state.allDay ? dur === 'allday' : (!state.allDay && Number(dur) === state.duration);
+          btn.classList.toggle('active', active);
+        });
+      }
+
+      function updatePreview() {
+        const title = els.titleInput.value.trim();
+        els.previewTitle.textContent = title || '（タイトル未入力）';
+        const dateVal = els.dateInput.value;
+        let dateStr = dateVal;
+        if (dateVal) {
+          const [y, m, d] = dateVal.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          const wd = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()];
+          dateStr = `${y}年${m}月${d}日(${wd})`;
+        }
+        const timeStr = state.allDay
+          ? '終日'
+          : `${els.startTimeInput.value || '--:--'} 〜 ${els.endTimeInput.value || '--:--'}`;
+        const loc = els.locationInput.value.trim();
+        els.previewMeta.textContent = `${dateStr} ${timeStr}${loc ? ' ／ 場所: ' + loc : ''}`;
+      }
+
+      // ---- Japanese Natural Language Parser ----
+      function normalizeJa(str) {
+        return str
+          .replace(/[０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+          .replace(/：/g, ':')
+          .replace(/～|~|〜|−|–|—/g, '〜')
+          .replace(/　/g, ' ')
+          .trim();
+      }
+
+      function parseJapaneseEvent(rawText) {
+        let text = normalizeJa(rawText);
+        const now = new Date();
+        let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let dateFound = false;
+        let startHour = null, startMin = 0;
+        let endHour = null, endMin = 0;
+        let durationMin = null;
+        let allDay = false;
+        let location = '';
+
+        // 1. All-day check
+        if (/終日|一日中|1日中/.test(text)) {
+          allDay = true;
+          text = text.replace(/終日|一日中|1日中/g, ' ');
+        }
+
+        // 2. Explicit Location ("場所:〇〇" or "＠〇〇")
+        const locExplicit = text.match(/(?:場所[:\s]*|[@＠])([^\s、,。]+)/);
+        if (locExplicit) {
+          location = locExplicit[1];
+          text = text.replace(locExplicit[0], ' ');
+        }
+
+        // 3. Absolute Dates (YYYY年M月D日 / M月D日 / M/D)
+        let m;
+        if ((m = text.match(/(?:(\d{4})年\s*)?(\d{1,2})月\s*(\d{1,2})日/))) {
+          const y = m[1] ? Number(m[1]) : now.getFullYear();
+          targetDate = new Date(y, Number(m[2]) - 1, Number(m[3]));
+          if (!m[1] && targetDate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+            targetDate.setFullYear(y + 1);
+          }
+          dateFound = true;
+          text = text.replace(m[0], ' ');
+        } else if ((m = text.match(/(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})/))) {
+          const y = m[1] ? Number(m[1]) : now.getFullYear();
+          targetDate = new Date(y, Number(m[2]) - 1, Number(m[3]));
+          dateFound = true;
+          text = text.replace(m[0], ' ');
+        }
+
+        // 4. Relative Dates & Weekdays
+        if (!dateFound) {
+          const weekdayMap = { '日': 0, '月': 1, '火': 2, '水': 3, '木': 4, '金': 5, '土': 6 };
+          if ((m = text.match(/(再来週|来週|今週|次の)?\s*(?:の)?\s*([日月火水木金土])曜(?:日)?/))) {
+            const prefix = m[1] || '';
+            const targetWd = weekdayMap[m[2]];
+            const curWd = targetDate.getDay();
+            let diff = targetWd - curWd;
+            if (prefix === '来週') {
+              diff = (7 - curWd) + targetWd;
+              if (curWd === 0) diff = targetWd === 0 ? 7 : targetWd; // Sunday handling
+              if (diff < 1) diff += 7;
+            } else if (prefix === '再来週') {
+              diff = (14 - curWd) + targetWd;
+            } else {
+              if (diff <= 0) diff += 7;
+            }
+            targetDate.setDate(targetDate.getDate() + diff);
+            dateFound = true;
+            text = text.replace(m[0], ' ');
+          } else if ((m = text.match(/(\d{1,2})日後/))) {
+            targetDate.setDate(targetDate.getDate() + Number(m[1]));
+            dateFound = true;
+            text = text.replace(m[0], ' ');
+          } else if (/しあさって|明々後日/.test(text)) {
+            targetDate.setDate(targetDate.getDate() + 3);
+            dateFound = true;
+            text = text.replace(/しあさって|明々後日/g, ' ');
+          } else if (/明後日|あさって/.test(text)) {
+            targetDate.setDate(targetDate.getDate() + 2);
+            dateFound = true;
+            text = text.replace(/明後日|あさって/g, ' ');
+          } else if (/明日|あした/.test(text)) {
+            targetDate.setDate(targetDate.getDate() + 1);
+            dateFound = true;
+            text = text.replace(/明日|あした/g, ' ');
+          } else if (/今日|きょう|本日/.test(text)) {
+            dateFound = true;
+            text = text.replace(/今日|きょう|本日/g, ' ');
+          } else if (/来週/.test(text)) {
+            targetDate.setDate(targetDate.getDate() + 7);
+            dateFound = true;
+            text = text.replace(/来週/g, ' ');
+          }
+        }
+
+        // 5. Duration (e.g., 1時間半, 2時間, 30分間)
+        if ((m = text.match(/(\d+(?:\.\d+)?)\s*時間\s*(半|(\d{1,2})\s*分)?(?:間)?/))) {
+          const hrs = parseFloat(m[1]);
+          let extra = 0;
+          if (m[2] === '半') extra = 30;
+          else if (m[3]) extra = Number(m[3]);
+          durationMin = Math.round(hrs * 60 + extra);
+          text = text.replace(m[0], ' ');
+        } else if ((m = text.match(/(\d{1,3})\s*分間/))) {
+          durationMin = Number(m[1]);
+          text = text.replace(m[0], ' ');
+        }
+
+        // 6. Time Range or Single Time
+        function adjustPeriod(h, period) {
+          if (!period) return h;
+          if ((period === '午後' || period === '夕方' || period === '夜' || period === '晩') && h >= 1 && h <= 11) {
+            return h + 12;
+          }
+          if (period === '午前' && h === 12) return 0;
+          return h;
+        }
+
+        // Range like "15時から17時半" or "15:00〜16:30"
+        const rangeRe = /(午前|午後|朝|昼|夕方|夜|晩)?\s*(\d{1,2})(?::(\d{2})|時(?:\s*(半|(\d{1,2})分))?)\s*(?:から|〜)\s*(午前|午後|朝|昼|夕方|夜|晩)?\s*(\d{1,2})(?::(\d{2})|時(?:\s*(半|(\d{1,2})分))?)(?:まで)?/;
+        const singleRe = /(午前|午後|朝|昼|夕方|夜|晩)?\s*(\d{1,2})(?::(\d{2})|時(?:\s*(半|(\d{1,2})分))?)(?:から|に|ごろ|頃)?/;
+
+        if ((m = text.match(rangeRe))) {
+          startHour = adjustPeriod(Number(m[2]), m[1]);
+          startMin = m[3] ? Number(m[3]) : (m[4] === '半' ? 30 : (m[5] ? Number(m[5]) : 0));
+          endHour = adjustPeriod(Number(m[7]), m[6] || m[1]);
+          endMin = m[8] ? Number(m[8]) : (m[9] === '半' ? 30 : (m[10] ? Number(m[10]) : 0));
+          if (endHour < startHour && !m[6]) endHour += 12;
+          text = text.replace(m[0], ' ');
+        } else if ((m = text.match(singleRe))) {
+          startHour = adjustPeriod(Number(m[2]), m[1]);
+          startMin = m[3] ? Number(m[3]) : (m[4] === '半' ? 30 : (m[5] ? Number(m[5]) : 0));
+          text = text.replace(m[0], ' ');
+        } else if (/正午|お昼/.test(text)) {
+          startHour = 12; startMin = 0;
+          text = text.replace(/正午|お昼/g, ' ');
+        }
+
+        // 7. Implicit Location like "名古屋駅で" / "会議室Aで"
+        if (!location) {
+          const locAt = text.match(/([^\s、,。]{2,15}(?:駅|カフェ|ホテル|ビル|病院|クリニック|会議室|スタジオ|公園|店|レストラン|ホール))で/);
+          if (locAt) {
+            location = locAt[1];
+            text = text.replace(locAt[0], ' ');
+          }
+        }
+
+        // 8. Clean remaining text as title
+        const title = text
+          .replace(/^[\s、,。・のからまでにと]+/, '')
+          .replace(/[\s、,。・]+$/, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return {
+          title,
+          date: dateFound ? formatDateInput(targetDate) : null,
+          startTime: startHour !== null ? `${pad(startHour % 24)}:${pad(startMin)}` : null,
+          endTime: endHour !== null ? `${pad(endHour % 24)}:${pad(endMin)}` : null,
+          durationMin,
+          allDay,
+          location
+        };
+      }
+
+      function applyParsedText(rawText) {
+        if (!rawText || !rawText.trim()) return;
+        const parsed = parseJapaneseEvent(rawText);
+        if (parsed.title) els.titleInput.value = parsed.title;
+        if (parsed.date) els.dateInput.value = parsed.date;
+        if (parsed.allDay) {
+          setDuration('allday');
+        } else {
+          state.allDay = false;
+          els.timeInputsRow.style.display = 'grid';
+          if (parsed.startTime) els.startTimeInput.value = parsed.startTime;
+          if (parsed.endTime) {
+            els.endTimeInput.value = parsed.endTime;
+            const [sh, sm] = els.startTimeInput.value.split(':').map(Number);
+            const [eh, em] = parsed.endTime.split(':').map(Number);
+            const diff = (eh * 60 + em) - (sh * 60 + sm);
+            if (diff > 0) state.duration = diff;
+          } else {
+            const dur = parsed.durationMin || state.settings.defaultDuration || 60;
+            state.duration = dur;
+            els.endTimeInput.value = addMinutesToTime(els.startTimeInput.value, dur);
+          }
+        }
+        if (parsed.location) {
+          els.locationInput.value = parsed.location;
+          openDetails(true);
+        }
+        syncChips();
+        updatePreview();
+        vibrate(25);
+        showToast('入力内容をフォームに反映しました');
+      }
+
+      function openDetails(forceOpen) {
+        const isOpen = forceOpen !== undefined ? forceOpen : !els.detailsBody.classList.contains('open');
+        els.detailsBody.classList.toggle('open', isOpen);
+        els.detailsArrow.textContent = isOpen ? '−' : '＋';
+      }
+
+      // ---- Voice Recognition (Web Speech API) ----
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+
+      function initVoice() {
+        if (!SpeechRecognition) {
+          els.voiceStatus.textContent = 'このブラウザは音声入力に非対応です（Android Chrome推奨）';
+          els.micBtn.style.opacity = '0.5';
+          return;
+        }
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ja-JP';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          state.isListening = true;
+          els.micBtn.classList.add('listening');
+          els.voiceStatus.classList.add('listening');
+          els.voiceStatus.textContent = '聞いています... 予定を話してください';
+          els.voiceTranscript.textContent = '';
+          els.voiceTranscript.classList.add('show');
+          vibrate(30);
+        };
+
+        recognition.onresult = (e) => {
+          let finalStr = '';
+          let interimStr = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const chunk = e.results[i][0].transcript;
+            if (e.results[i].isFinal) finalStr += chunk;
+            else interimStr += chunk;
+          }
+          const display = finalStr || interimStr;
+          els.voiceTranscript.textContent = `「${display}」`;
+          if (finalStr) {
+            els.nlInput.value = finalStr;
+            applyParsedText(finalStr);
+          }
+        };
+
+        recognition.onerror = (e) => {
+          const map = {
+            'not-allowed': 'マイクの許可が必要です（ブラウザ設定で許可してください）',
+            'no-speech': '音声が検出されませんでした。もう一度お試しください',
+            'network': '音声認識にはインターネット接続が必要です',
+            'aborted': '音声入力を停止しました'
+          };
+          showToast(map[e.error] || `音声認識エラー: ${e.error}`);
+        };
+
+        recognition.onend = () => {
+          state.isListening = false;
+          els.micBtn.classList.remove('listening');
+          els.voiceStatus.classList.remove('listening');
+          els.voiceStatus.textContent = 'タップして話す（例：明日の15時から1時間、歯医者）';
+        };
+      }
+
+      function toggleVoice() {
+        if (!recognition) {
+          showToast('Android Chromeで開くと音声入力が利用できます');
+          return;
+        }
+        if (state.isListening) {
+          recognition.stop();
+        } else {
+          try { recognition.start(); } catch { showToast('音声入力を開始できませんでした'); }
+        }
+      }
+
+      // ---- Google Calendar URL & ICS ----
+      function toUtcStamp(dateStr, timeStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const [hh, mm] = timeStr.split(':').map(Number);
+        const dt = new Date(y, m - 1, d, hh, mm, 0);
+        return (
+          dt.getUTCFullYear() +
+          pad(dt.getUTCMonth() + 1) +
+          pad(dt.getUTCDate()) +
+          'T' +
+          pad(dt.getUTCHours()) +
+          pad(dt.getUTCMinutes()) +
+          '00Z'
+        );
+      }
+
+      function getCurrentEventData() {
+        const title = els.titleInput.value.trim();
+        const date = els.dateInput.value;
+        const startTime = els.startTimeInput.value;
+        const endTime = els.endTimeInput.value;
+        const location = els.locationInput.value.trim();
+        const memo = els.memoInput.value.trim();
+        return { title, date, startTime, endTime, allDay: state.allDay, duration: state.duration, location, memo };
+      }
+
+      function buildDatesParam(ev) {
+        if (ev.allDay) {
+          const [y, m, d] = ev.date.split('-').map(Number);
+          const next = new Date(y, m - 1, d + 1);
+          const s = `${y}${pad(m)}${pad(d)}`;
+          const e = `${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`;
+          return `${s}/${e}`;
+        }
+        const [sh, sm] = ev.startTime.split(':').map(Number);
+        const [eh, em] = ev.endTime.split(':').map(Number);
+        let endDate = ev.date;
+        if (eh * 60 + em <= sh * 60 + sm) {
+          const [y, m, d] = ev.date.split('-').map(Number);
+          endDate = formatDateInput(new Date(y, m - 1, d + 1));
+        }
+        return `${toUtcStamp(ev.date, ev.startTime)}/${toUtcStamp(endDate, ev.endTime)}`;
+      }
+
+      function registerToGoogleCalendar() {
+        const ev = getCurrentEventData();
+        if (!ev.title) {
+          showToast('タイトルを入力してください');
+          els.titleInput.focus();
+          return;
+        }
+        if (!ev.date) {
+          showToast('日付を選択してください');
+          return;
+        }
+
+        const params = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: ev.title,
+          dates: buildDatesParam(ev)
+        });
+        if (ev.location) params.set('location', ev.location);
+        if (ev.memo) params.set('details', ev.memo);
+
+        // Save to history
+        state.history.unshift({ ...ev, id: 'h' + Date.now(), createdAt: Date.now() });
+        state.history = state.history.slice(0, 15);
+        saveJSON(STORAGE_KEYS.HISTORY, state.history);
+        renderSavedLists();
+
+        vibrate([20, 40, 20]);
+        const url = `https://calendar.google.com/calendar/render?${params.toString()}`;
+        window.open(url, '_blank', 'noopener');
+      }
+
+      function downloadIcs() {
+        const ev = getCurrentEventData();
+        if (!ev.title || !ev.date) {
+          showToast('タイトルと日付を入力してください');
+          return;
+        }
+        const esc = (s) => (s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const dates = buildDatesParam(ev).split('/');
+        const dtStart = ev.allDay ? `DTSTART;VALUE=DATE:${dates[0]}` : `DTSTART:${dates[0]}`;
+        const dtEnd = ev.allDay ? `DTEND;VALUE=DATE:${dates[1]}` : `DTEND:${dates[1]}`;
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+
+        const ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//QuickCalendarAndroid//JP',
+          'BEGIN:VEVENT',
+          `UID:${Date.now()}@quick-calendar`,
+          `DTSTAMP:${nowStamp}`,
+          dtStart,
+          dtEnd,
+          `SUMMARY:${esc(ev.title)}`,
+          ev.location ? `LOCATION:${esc(ev.location)}` : '',
+          ev.memo ? `DESCRIPTION:${esc(ev.memo)}` : '',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].filter(Boolean).join('\r\n');
+
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${ev.title.slice(0, 20) || 'event'}.ics`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('.icsファイルをダウンロードしました');
+      }
+
+      // ---- Templates & History ----
+      function saveAsTemplate() {
+        const ev = getCurrentEventData();
+        if (!ev.title) {
+          showToast('テンプレート化するタイトルを入力してください');
+          return;
+        }
+        state.templates.unshift({
+          id: 't' + Date.now(),
+          title: ev.title,
+          duration: ev.allDay ? 'allday' : ev.duration,
+          location: ev.location,
+          memo: ev.memo
+        });
+        saveJSON(STORAGE_KEYS.TEMPLATES, state.templates);
+        renderSavedLists();
+        vibrate(20);
+        showToast('テンプレートに保存しました');
+      }
+
+      function fillFromRecord(rec) {
+        els.titleInput.value = rec.title || '';
+        if (rec.date) els.dateInput.value = rec.date;
+        if (rec.startTime) els.startTimeInput.value = rec.startTime;
+        if (rec.allDay || rec.duration === 'allday') {
+          setDuration('allday');
+        } else {
+          setDuration(rec.duration || state.settings.defaultDuration || 60);
+        }
+        els.locationInput.value = rec.location || '';
+        els.memoInput.value = rec.memo || '';
+        if (rec.location || rec.memo) openDetails(true);
+        switchTab('create');
+        updatePreview();
+        vibrate(15);
+        showToast('フォームに読み込みました');
+      }
+
+      function renderSavedLists() {
+        // Templates
+        if (!state.templates.length) {
+          els.templateList.innerHTML = '<div class="empty-state">テンプレートはまだありません</div>';
+        } else {
+          els.templateList.innerHTML = '';
+          state.templates.forEach((t) => {
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            const durLabel = t.duration === 'allday' ? '終日' : `${t.duration}分`;
+            row.innerHTML = `
+              <div class="list-item-main">
+                <div class="list-item-title">${escapeHtml(t.title)}</div>
+                <div class="list-item-sub">${durLabel}${t.location ? ' ・ ' + escapeHtml(t.location) : ''}</div>
+              </div>
+              <button class="icon-btn" type="button" aria-label="削除">✕</button>
+            `;
+            row.querySelector('.list-item-main').onclick = () => fillFromRecord(t);
+            row.querySelector('.icon-btn').onclick = () => {
+              state.templates = state.templates.filter((x) => x.id !== t.id);
+              saveJSON(STORAGE_KEYS.TEMPLATES, state.templates);
+              renderSavedLists();
+            };
+            els.templateList.appendChild(row);
+          });
+        }
+
+        // History
+        if (!state.history.length) {
+          els.historyList.innerHTML = '<div class="empty-state">登録履歴はまだありません</div>';
+        } else {
+          els.historyList.innerHTML = '';
+          state.history.forEach((h) => {
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            const timeLabel = h.allDay ? '終日' : `${h.startTime}〜${h.endTime}`;
+            row.innerHTML = `
+              <div class="list-item-main">
+                <div class="list-item-title">${escapeHtml(h.title)}</div>
+                <div class="list-item-sub">${escapeHtml(h.date)} ${timeLabel}</div>
+              </div>
+              <button class="icon-btn" type="button" aria-label="削除">✕</button>
+            `;
+            row.querySelector('.list-item-main').onclick = () => fillFromRecord(h);
+            row.querySelector('.icon-btn').onclick = () => {
+              state.history = state.history.filter((x) => x.id !== h.id);
+              saveJSON(STORAGE_KEYS.HISTORY, state.history);
+              renderSavedLists();
+            };
+            els.historyList.appendChild(row);
+          });
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // ---- Navigation ----
+      function switchTab(name) {
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${name}`));
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      }
+
+      // ---- PWA & Android Install Logic ----
+      async function triggerInstall() {
+        if (!state.deferredPrompt) {
+          showToast('Chromeメニュー（⋮）→「アプリをインストール」を選択してください');
+          return;
+        }
+        state.deferredPrompt.prompt();
+        const { outcome } = await state.deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          els.installBanner.classList.remove('show');
+          els.settingsInstallBtn.style.display = 'none';
+          showToast('Androidへのインストールを開始しました');
+        }
+        state.deferredPrompt = null;
+      }
+
+      function updateDiagnostics() {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        els.diagDisplayMode.textContent = isStandalone ? 'インストール済アプリ' : 'ブラウザ表示';
+        els.diagDisplayMode.className = isStandalone ? 'ok' : '';
+        if (isStandalone) {
+          els.appModeBadge.textContent = 'アプリ実行中';
+          els.appModeBadge.classList.add('installed');
+          els.installHintText.textContent = 'Androidアプリとして正常にインストール済みです。';
+        }
+
+        const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        els.diagProtocol.textContent = isSecure ? 'HTTPS (OK)' : '非HTTPS (要公開)';
+        els.diagProtocol.className = isSecure ? 'ok' : 'warn';
+
+        els.diagSpeech.textContent = SpeechRecognition ? '利用可能' : '非対応ブラウザ';
+        els.diagSpeech.className = SpeechRecognition ? 'ok' : 'warn';
+      }
+
+      function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+          els.diagSw.textContent = '非対応';
+          els.diagSw.className = 'warn';
+          return;
+        }
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          els.diagSw.textContent = '有効 (オフラインOK)';
+          els.diagSw.className = 'ok';
+        }).catch(() => {
+          els.diagSw.textContent = 'HTTPS公開後に有効';
+          els.diagSw.className = 'warn';
+        });
+      }
+
+      // ---- Handle Android Shortcuts & Web Share Target ----
+      function handleLaunchParams() {
+        const params = new URLSearchParams(location.search);
+        const sharedParts = [params.get('shared_title'), params.get('shared_text'), params.get('shared_url')].filter(Boolean);
+        if (sharedParts.length) {
+          const combined = sharedParts.join(' ');
+          els.nlInput.value = combined;
+          applyParsedText(combined);
+          if (params.get('shared_url')) {
+            els.memoInput.value = (els.memoInput.value ? els.memoInput.value + '\n' : '') + params.get('shared_url');
+            openDetails(true);
+          }
+          showToast('共有テキストから予定を解析しました');
+          history.replaceState({}, '', './');
+        } else if (params.get('quick') === 'today') {
+          setDateOffset(0);
+          els.titleInput.focus();
+        } else if (params.get('voice') === '1') {
+          els.voiceStatus.textContent = 'マイクボタンをタップして話してください';
+          showToast('音声入力モードで起動しました');
+        }
+      }
+
+      // ---- Bind Events & Init ----
+      function init() {
+        // Default values
+        els.dateInput.value = formatDateInput(new Date());
+        els.startTimeInput.value = getNextRoundedTime();
+        state.duration = state.settings.defaultDuration || 60;
+        els.endTimeInput.value = addMinutesToTime(els.startTimeInput.value, state.duration);
+        els.defaultDurationSelect.value = String(state.duration);
+        els.hapticToggle.checked = !!state.settings.haptic;
+
+        syncChips();
+        updatePreview();
+        renderSavedLists();
+        initVoice();
+        updateDiagnostics();
+        registerServiceWorker();
+        handleLaunchParams();
+
+        // Listeners
+        els.micBtn.addEventListener('click', toggleVoice);
+        els.parseBtn.addEventListener('click', () => applyParsedText(els.nlInput.value));
+        els.nlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyParsedText(els.nlInput.value); });
+
+        document.querySelectorAll('.example-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            els.nlInput.value = btn.dataset.sample;
+            applyParsedText(btn.dataset.sample);
+          });
+        });
+
+        document.querySelectorAll('#dateChips .chip').forEach((btn) => {
+          btn.addEventListener('click', () => { vibrate(10); setDateOffset(Number(btn.dataset.offset)); });
+        });
+
+        document.querySelectorAll('#durationChips .chip').forEach((btn) => {
+          btn.addEventListener('click', () => { vibrate(10); setDuration(btn.dataset.dur); });
+        });
+
+        [els.titleInput, els.dateInput, els.endTimeInput, els.locationInput, els.memoInput].forEach((el) => {
+          el.addEventListener('input', () => { syncChips(); updatePreview(); });
+        });
+
+        els.startTimeInput.addEventListener('input', () => {
+          if (!state.allDay && els.startTimeInput.value) {
+            els.endTimeInput.value = addMinutesToTime(els.startTimeInput.value, state.duration || 60);
+          }
+          updatePreview();
+        });
+
+        els.toggleDetailsBtn.addEventListener('click', () => openDetails());
+        els.openGcalBtn.addEventListener('click', registerToGoogleCalendar);
+        els.saveTemplateBtn.addEventListener('click', saveAsTemplate);
+        els.downloadIcsBtn.addEventListener('click', downloadIcs);
+        els.clearFormBtn.addEventListener('click', () => {
+          els.titleInput.value = '';
+          els.nlInput.value = '';
+          els.locationInput.value = '';
+          els.memoInput.value = '';
+          els.voiceTranscript.classList.remove('show');
+          updatePreview();
+        });
+
+        els.clearHistoryBtn.addEventListener('click', () => {
+          state.history = [];
+          saveJSON(STORAGE_KEYS.HISTORY, []);
+          renderSavedLists();
+          showToast('履歴を削除しました');
+        });
+
+        els.defaultDurationSelect.addEventListener('change', () => {
+          state.settings.defaultDuration = Number(els.defaultDurationSelect.value);
+          saveJSON(STORAGE_KEYS.SETTINGS, state.settings);
+          setDuration(state.settings.defaultDuration);
+          showToast('デフォルト所要時間を更新しました');
+        });
+
+        els.hapticToggle.addEventListener('change', () => {
+          state.settings.haptic = els.hapticToggle.checked;
+          saveJSON(STORAGE_KEYS.SETTINGS, state.settings);
+        });
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          btn.addEventListener('click', () => { vibrate(10); switchTab(btn.dataset.tab); });
+        });
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredPrompt = e;
+          els.installBanner.classList.add('show');
+          els.settingsInstallBtn.style.display = 'flex';
+          els.installHintText.textContent = 'インストール準備完了！上のボタンからAndroidへアプリを追加できます。';
+        });
+
+        window.addEventListener('appinstalled', () => {
+          els.installBanner.classList.remove('show');
+          els.settingsInstallBtn.style.display = 'none';
+          updateDiagnostics();
+          showToast('インストールが完了しました！');
+        });
+
+        els.bannerInstallBtn.addEventListener('click', triggerInstall);
+        els.settingsInstallBtn.addEventListener('click', triggerInstall);
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
